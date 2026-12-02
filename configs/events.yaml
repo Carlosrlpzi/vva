@@ -1,0 +1,14 @@
+events:
+  confirmation:
+    minimum_track_age_seconds: 0.5
+    minimum_mean_confidence: 0.35
+  zone_rules:
+    zone_definitions: zones/
+    require_confirmed_track: true
+    entry_event_enabled: true
+    crossing_event_enabled: false
+    dwell_event_enabled: false
+    dwell_seconds: 2.0
+  cooldowns:
+    same_track_same_zone_seconds: 30
+    rearm_after_track_lost_seconds: 5

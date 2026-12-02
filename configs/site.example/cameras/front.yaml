@@ -1,0 +1,19 @@
+camera:
+  camera_id: front
+  model: example-camera
+  lens_mm: 4.0
+  sensor_height_mm: 3.6
+  mount_height_m: 3.0
+  substream: {width: 640, height: 360, fps: 10, codec: h264}
+  mainstream: {width: 1280, height: 720, codec: h264}
+  sample_aspect_ratio: 1.0
+  aspect_correction: none
+  gop_seconds: 1.0
+  ir_range_m: 30.0
+  pixel_budget:
+    day:
+      distance_m: 5.0
+      person_height_px: 163.0
+    night:
+      distance_m: 5.0
+      person_height_px: 163.0

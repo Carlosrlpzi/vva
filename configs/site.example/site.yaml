@@ -1,0 +1,13 @@
+site:
+  site_id: casa-ejemplo
+  timezone: UTC
+  cameras: [front]
+  storage:
+    sqlite_db_path: /tmp/vva-example/camera_events.db
+    clips_dir: /tmp/vva-example/clips/
+  overrides:
+    tracker:
+      max_centroid_distance_px: 120
+      kalman_sigma_accel_sq: 2000.0
+    pixel_budget:
+      h_min_px: 40.0

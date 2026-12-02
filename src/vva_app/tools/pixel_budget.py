@@ -74,9 +74,10 @@ same pinhole formula), but comparing distances avoids a one-ulp disagreement bet
 and night verdicts exactly at the boundary. ``day_covered`` is the canonical verdict;
 ``model_height_px`` is the reported figure and, exactly at the boundary, may differ from
 ``h_min_px`` by one ulp in the direction that disagrees with ``day_covered``. ``h_min_px`` is
-owned by ``configs/pixel_budget.yaml`` and read through :func:`load_pixel_budget_config`; the
-pure calculators take it as a keyword and do no I/O. The threshold is echoed in the result so
-a verdict can be traced to its value.
+owned by ``configs/pixel_budget.yaml`` and read through
+:func:`vva_app.config.pixel_budget.load_pixel_budget_config`; the pure calculators take it as
+a keyword and do no I/O. The threshold is echoed in the result so a verdict can be traced to
+its value.
 
 Limitations (a valid result is not a guarantee)
 -----------------------------------------------
@@ -99,44 +100,17 @@ Limitations (a valid result is not a guarantee)
 from __future__ import annotations
 
 import math
-from collections.abc import Hashable
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
-from typing import Any, Final
-
-import yaml
+from typing import Final
 
 MODEL_INPUT_SIZE_PX: Final[int] = 640
 """Side, in pixels, of the square model input the frame is letterboxed into (guide section 1.3)."""
 
 
-class _DuplicateKeyError(ValueError):
-    """Raised by :class:`_UniqueKeyLoader` when a mapping key repeats."""
-
-
-class _UniqueKeyLoader(yaml.SafeLoader):
-    """``yaml.SafeLoader`` that rejects a repeated mapping key instead of keeping the last."""
-
-    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Hashable, Any]:
-        """Build one mapping after rejecting any duplicate key it contains."""
-        seen: set[Hashable] = set()
-        for key_node, _ in node.value:
-            key = self.construct_object(key_node, deep=deep)
-            try:
-                duplicate = key in seen
-            except TypeError:
-                # Let SafeConstructor report an unhashable key in its own words.
-                return super().construct_mapping(node, deep=deep)
-            if duplicate:
-                raise _DuplicateKeyError(f"duplicate key {key!r} at line {key_node.start_mark.line + 1}")
-            seen.add(key)
-        return super().construct_mapping(node, deep=deep)
-
-
 @dataclass(frozen=True)
 class PixelBudgetConfig:
-    """Pixel-budget thresholds read from ``configs/pixel_budget.yaml``.
+    """Pixel-budget threshold carried from ``configs/pixel_budget.yaml``.
 
     Attributes:
         h_min_px: Minimum acceptable day model-input height in pixels. The owner of the
@@ -150,49 +124,6 @@ class PixelBudgetConfig:
     def __post_init__(self) -> None:
         """Reject a non-finite or non-positive threshold, normalising it to ``float``."""
         object.__setattr__(self, "h_min_px", _require_positive_finite(self.h_min_px, "h_min_px"))
-
-
-def load_pixel_budget_config(path: Path) -> PixelBudgetConfig:
-    """Read the pixel-budget thresholds from an explicit YAML file.
-
-    ``path`` is required: the pure calculators do no I/O, so callers choose the file (the
-    repository default is ``configs/pixel_budget.yaml``). The document must be a mapping
-    with exactly the key ``h_min_px``. Unknown keys, a missing key, a non-mapping document,
-    an unreadable file, duplicate keys and invalid values all fail loud with ``ValueError``.
-
-    Args:
-        path: YAML file to read.
-
-    Raises:
-        ValueError: If the file cannot be read, is not valid YAML, is not a mapping,
-            duplicates a key, does not contain exactly ``h_min_px``, or the value is not
-            finite and > 0.
-
-    """
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise ValueError(f"cannot read pixel budget config {path}: {exc}") from exc
-    try:
-        document = yaml.load(raw, Loader=_UniqueKeyLoader)
-    except _DuplicateKeyError as exc:
-        raise ValueError(f"pixel budget config {path}: {exc}") from exc
-    except yaml.YAMLError as exc:
-        raise ValueError(f"invalid YAML in pixel budget config {path}: {exc}") from exc
-    if not isinstance(document, dict):
-        raise ValueError(f"pixel budget config {path} must be a mapping, got {type(document).__name__}")
-    expected = {"h_min_px"}
-    keys = set(document)
-    if keys != expected:
-        unknown = sorted(str(key) for key in keys - expected)
-        missing = sorted(expected - keys)
-        problems: list[str] = []
-        if unknown:
-            problems.append(f"unknown key(s) {', '.join(unknown)}")
-        if missing:
-            problems.append(f"missing key(s) {', '.join(missing)}")
-        raise ValueError(f"pixel budget config {path} must contain exactly h_min_px ({'; '.join(problems)})")
-    return PixelBudgetConfig(h_min_px=document["h_min_px"])
 
 
 class NightLimit(StrEnum):

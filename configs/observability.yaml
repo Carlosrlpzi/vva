@@ -1,0 +1,25 @@
+observability:
+  metrics_endpoint: /metrics
+  frame_period_ms: 100
+  throughput_target_utilization: 0.65
+  stage_budget_ms:
+    decode: 25
+    motion_gate: 10
+    npu_inference: 25
+    tracker_update: 5
+  end_to_end_latency_ms:
+    target_p50: 150
+    alarm_p95: 400
+  staleness:
+    frame_stale_after_seconds: 2.0
+  counters:
+    - frames_captured_total
+    - frames_dropped_total
+    - frames_stale_total
+    - rtsp_reconnects_total
+    - npu_submissions_total
+    - npu_failures_total
+    - events_emitted_total
+    - events_dropped_total
+  alert_on_budget_overrun: true
+  overrun_log_level: warning

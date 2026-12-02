@@ -1,0 +1,15 @@
+tracker:
+  algorithm: kalman_iou
+  min_iou_match: 0.25
+  max_centroid_distance_px: 120
+  min_confirmed_hits: 3
+  max_missed_seconds: 1.5
+  max_track_age_seconds: 3.0
+  kalman_time_parameterized: true
+  kalman_q_model: continuous_white_noise
+  kalman_sigma_accel_sq: 2000.0
+  low_confidence_threshold: 0.15
+  high_confidence_threshold: 0.45
+  class_aware_matching: true
+  tracked_classes: [person]
+  site_overridable: [max_centroid_distance_px, kalman_sigma_accel_sq]

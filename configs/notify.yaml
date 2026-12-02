@@ -1,0 +1,23 @@
+notify:
+  enabled: true
+  provider: webhook
+  webhook_url_env: VVA_NOTIFY_WEBHOOK_URL
+  secondary_provider: telegram
+  secondary_credentials_env: [VVA_TELEGRAM_BOT_TOKEN, VVA_TELEGRAM_CHAT_ID]
+  throttle:
+    same_camera_same_event_seconds: 10
+    record_suppressed: true
+  include_enrichment_summary: true
+  queue_max_size: 50
+  queue_overflow_policy: drop_oldest
+  min_severity: entry_event
+  health_severity_tiers:
+    - health_degraded
+    - health_down
+    - tamper_suspected
+  watch_health_endpoint: true
+  dead_mans_switch:
+    enabled: true
+    ping_url_env: VVA_DMS_PING_URL
+    interval_seconds: 60
+    grace_period_seconds: 180

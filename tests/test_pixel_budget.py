@@ -1,9 +1,9 @@
 """Unit tests for ``vva_app.tools.pixel_budget``.
 
 The pure calculators use no camera, Hailo runtime, network, ffmpeg or YAML; the config-loader
-tests read temporary YAML files. Closed-form values use the hand-computable base fixture in
-the M0 spec: 720x576 frame, ``vfov_deg = 2 * atan(0.5)`` (so ``f_px_v = 576``), 640 px input
-(``s = 8/9``), 1.7 m target and ``h_min_px = 32``.
+tests read temporary YAML files through ``vva_app.config``. Closed-form values use the
+hand-computable base fixture in the M0 spec: 720x576 frame, ``vfov_deg = 2 * atan(0.5)`` (so
+``f_px_v = 576``), 640 px input (``s = 8/9``), 1.7 m target and ``h_min_px = 32``.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from vva_app.config import ConfigError, load_pixel_budget_config
 from vva_app.tools import pixel_budget
 from vva_app.tools.pixel_budget import (
     MODEL_INPUT_SIZE_PX,
@@ -23,7 +24,6 @@ from vva_app.tools.pixel_budget import (
     PixelBudgetConfig,
     compute_pixel_budget,
     letterbox_scale,
-    load_pixel_budget_config,
     model_height_px,
     night_budget,
     optical_floor_m,
@@ -552,24 +552,28 @@ def _write_config(tmp_path: Path, text: str) -> Path:
     return path
 
 
+def _write_block(tmp_path: Path, body: str) -> Path:
+    return _write_config(tmp_path, f"pixel_budget:\n{body}")
+
+
 def test_load_pixel_budget_config_reads_the_threshold(tmp_path: Path) -> None:
-    path = _write_config(tmp_path, "h_min_px: 32.5\n")
+    path = _write_block(tmp_path, "  h_min_px: 32.5\n  site_overridable: [h_min_px]\n")
     assert load_pixel_budget_config(path) == PixelBudgetConfig(h_min_px=32.5)
 
 
 def test_load_pixel_budget_config_rejects_a_missing_file(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="cannot read pixel budget config"):
+    with pytest.raises(ConfigError, match="cannot read config"):
         load_pixel_budget_config(tmp_path / "nope.yaml")
 
 
 def test_load_pixel_budget_config_rejects_invalid_yaml(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="invalid YAML"):
-        load_pixel_budget_config(_write_config(tmp_path, "h_min_px: [\n"))
+    with pytest.raises(ConfigError, match="invalid YAML"):
+        load_pixel_budget_config(_write_block(tmp_path, "  h_min_px: [\n"))
 
 
 def test_load_pixel_budget_config_rejects_duplicate_keys(tmp_path: Path) -> None:
-    path = _write_config(tmp_path, "h_min_px: 32\nh_min_px: 64\n")
-    with pytest.raises(ValueError) as excinfo:
+    path = _write_block(tmp_path, "  h_min_px: 32\n  h_min_px: 64\n")
+    with pytest.raises(ConfigError) as excinfo:
         load_pixel_budget_config(path)
     message = str(excinfo.value)
     assert "duplicate key" in message
@@ -578,24 +582,24 @@ def test_load_pixel_budget_config_rejects_duplicate_keys(tmp_path: Path) -> None
 
 
 def test_load_pixel_budget_config_rejects_a_missing_key(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="missing"):
-        load_pixel_budget_config(_write_config(tmp_path, "{}\n"))
+    with pytest.raises(ConfigError, match="h_min_px"):
+        load_pixel_budget_config(_write_block(tmp_path, "  site_overridable: [h_min_px]\n"))
 
 
 def test_load_pixel_budget_config_rejects_an_unknown_key(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="unknown"):
-        load_pixel_budget_config(_write_config(tmp_path, "h_min_px: 32\nh_max_px: 64\n"))
+    with pytest.raises(ConfigError, match="h_max_px"):
+        load_pixel_budget_config(_write_block(tmp_path, "  h_min_px: 32\n  h_max_px: 64\n"))
 
 
 def test_load_pixel_budget_config_rejects_a_non_mapping(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="mapping"):
+    with pytest.raises(ConfigError, match="mapping"):
         load_pixel_budget_config(_write_config(tmp_path, "- 32\n"))
 
 
 @pytest.mark.parametrize("bad", ["0", "-1", "true", "null", "'32'"])
 def test_load_pixel_budget_config_rejects_invalid_values(tmp_path: Path, bad: str) -> None:
-    with pytest.raises(ValueError, match="h_min_px"):
-        load_pixel_budget_config(_write_config(tmp_path, f"h_min_px: {bad}\n"))
+    with pytest.raises(ConfigError, match="h_min_px"):
+        load_pixel_budget_config(_write_block(tmp_path, f"  h_min_px: {bad}\n"))
 
 
 def test_shipped_pixel_budget_config_loads() -> None:

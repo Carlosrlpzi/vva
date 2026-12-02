@@ -120,6 +120,26 @@ D1 (M3 traces) is recorded in its own card; D2-D4 follow.
 - Invariants: Pydantic models (extra="forbid") per YAML; cross-file checks (`detector.confidence_threshold == tracker.low_confidence_threshold`, zone files exist, no unresolved `<...>` placeholders); `same_camera_same_event_seconds` exists only in `notify.yaml` (rejected in `events.yaml`); runs once at startup, config changes need a restart.
 - Required tests: each cross-file rule rejects a broken synthetic config.
 - Tier: Flash.
+- Increment implemented 2026-12-01 (Flash): the two-layer loader and startup validator.
+  - `src/vva_app/config/{errors,yaml_loader,models,site,validate,pixel_budget}.py`.
+  - Defaults added for the YAMLs whose consumers exist in this slice: `pixel_budget.yaml`,
+    `models.yaml`, `tracker.yaml`, `events.yaml`, `notify.yaml`, `observability.yaml`.
+    Later milestones add their own models and register their files in `DEFAULTS_FILES`.
+  - `validate_site()` checks the raw layers; `load_config()` merges and validates the typed
+    models; `validate_config()` checks the merged result. Unknown keys, non-overridable
+    overrides, type mismatches, absolute paths in defaults, malformed camera profiles,
+    placeholders, missing zones, missing secrets and the detector/tracker confidence
+    equality all raise `ConfigError`.
+  - `configs/site.example/` is a synthetic bundle (`front`, `/tmp` paths, no real secrets)
+    used by the tests. Hashes: `defaults_hash` over `configs/*.yaml`, `site_hash` over the
+    bundle excluding every `*.env`, and `config_hash` over the merged configuration
+    excluding the install path and the raw override map.
+  - `pixel_budget.yaml` is wrapped under a `pixel_budget` block and declares
+    `site_overridable: [h_min_px]`; `load_pixel_budget_config` moved to
+    `vva_app.config.pixel_budget`. The pure calculator in `vva_app.tools.pixel_budget`
+    no longer imports YAML.
+  - Tests: `tests/test_config_site.py`, plus the loader migration in
+    `tests/test_pixel_budget.py`.
 
 Log rows written to JSONL are NOT redefined: import them from
 `vva_contracts.contracts.logs` (see skill `dev-emit-evidence-logs`).
@@ -190,15 +210,11 @@ Log rows written to JSONL are NOT redefined: import them from
   - `day_covered` is documented as the canonical verdict; `model_height_px` is the reported
     figure and may disagree with `h_min_px` by one ulp exactly at the boundary.
 - Pending before M0 can be declared complete (out of this increment):
-  - YAML integration and recording values in `<VVA_SITE_DIR>/cameras/<id>.yaml` (guide §1.19).
-  - Site-level override of `h_min_px` (§1.19 site layer).
-  - Moving `load_pixel_budget_config` into the config package (C1) when it exists.
-  - Add `configs/pixel_budget.yaml` to the guide's YAML list (§1.18/§1.19, EN and ES)
-    together with the C1 work.
-  - Raise `ConfigError` instead of `ValueError` once C1 exists.
+  - YAML integration and recording measured values in `<VVA_SITE_DIR>/cameras/<id>.yaml`
+    (guide §1.19). C1 validates the profile schema but cannot fill the measurements.
   - Normalise `zone_distance_m` and `letterbox_scale` to float in `PixelBudget`.
-  - YAML merge keys (`<<:`) are not supported by the duplicate-key loader (acceptable for a
-    one-key file; revisit in C1).
+  - YAML merge keys (`<<:`) are not supported by the duplicate-key loader; C1 keeps the
+    rejection, so merge keys remain unsupported.
   - Completing the manual measurement context: vertical FOV of the array fed to letterbox
     (measured, or converted from the datasheet's horizontal/diagonal value), laser error
     margin, and measurements at several frame positions (centre and periphery).

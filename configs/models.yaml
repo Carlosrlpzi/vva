@@ -1,0 +1,11 @@
+detector:
+  name: yolov8n
+  hef_path: models/yolov8n_h10h.hef
+  input_size: [640, 640]
+  preprocessing: letterbox
+  pad_value: [114, 114, 114]
+  confidence_threshold: 0.15
+  nms_iou_threshold: 0.50
+  classes: [person]
+  on_device_nms: check
+  failure_policy: fail_loud
