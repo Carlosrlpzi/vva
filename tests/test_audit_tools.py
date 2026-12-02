@@ -339,6 +339,31 @@ def test_wrapper_etc_tree_check_rejects_files_not_owned_by_root(tmp_path: Path) 
     assert result.returncode == 8
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can enter a mode-000 directory")
+def test_wrapper_leaves_an_unreadable_caller_cwd_before_the_etc_checks(tmp_path: Path) -> None:
+    # sudo keeps the caller's cwd (carlosr's 750 repo), which vva-audit cannot enter.
+    # GNU find fails there ("cannot restore initial working directory") once it descends
+    # into a subdirectory, so main must leave the cwd before check_etc runs find.
+    tree = tmp_path / "opencode"
+    (tree / "commands").mkdir(parents=True)
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    # The shell starts inside locked and only then drops its permissions: subprocess
+    # cannot chdir into a mode-000 directory, but a process already there stays there.
+    script = (
+        "chmod 000 .; "
+        "check_user() { :; }; resolve_opencode() { echo /bin/true; }; "
+        f'check_etc() {{ find "{tree}" -type l -print -quit >/dev/null || exit 8; pwd; exit 0; }}; '
+        f'main "{"a" * 40}..{"b" * 40}"'
+    )
+    try:
+        result = _source_wrapper(script, locked)
+    finally:
+        locked.chmod(0o700)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "/"
+
+
 @pytest.mark.parametrize("bad", ["bad", f"{'a' * 40}..{'b' * 39}", f"{'A' * 40}..{'b' * 40}", ""])
 def test_wrapper_rejects_malformed_ranges(tmp_path: Path, bad: str) -> None:
     result = _source_wrapper(f'check_range "{bad}"', tmp_path)

@@ -258,6 +258,10 @@ reset_env() {
 
 main() {
   local range="${1:-}" bin key
+  # Leave the caller's cwd (e.g. carlosr's 750 repo) before any check runs: sudo keeps
+  # it, vva-audit cannot enter it, and GNU find (check_root_tree) fails when it cannot
+  # return to an unreadable starting directory.
+  cd /
   check_range "$range"
   check_user
   bin="$(resolve_opencode)"
